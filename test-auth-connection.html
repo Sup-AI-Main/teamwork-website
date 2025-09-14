@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auth Connection Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        input { padding: 8px; margin: 5px; width: 200px; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Frontend-Backend Authentication Test</h1>
+        
+        <div class="test-section">
+            <h3>Environment Check</h3>
+            <p>API Base URL: <span id="apiUrl"></span></p>
+            <button onclick="checkEnvironment()">Check Environment</button>
+            <div id="envResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>Backend Connection Test</h3>
+            <button onclick="testConnection()">Test Backend Connection</button>
+            <div id="connectionResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>User Registration Test</h3>
+            <input type="email" id="regEmail" placeholder="Email" value="frontend-test@example.com">
+            <input type="password" id="regPassword" placeholder="Password" value="test123">
+            <input type="text" id="regFirstName" placeholder="First Name" value="Frontend">
+            <input type="text" id="regLastName" placeholder="Last Name" value="Test">
+            <br>
+            <button onclick="testRegister()">Register User</button>
+            <div id="registerResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>Authentication Test</h3>
+            <input type="email" id="loginEmail" placeholder="Email" value="frontend-test@example.com">
+            <input type="password" id="loginPassword" placeholder="Password" value="test123">
+            <br>
+            <button onclick="testLogin()">Login</button>
+            <button onclick="testMe()">Test /api/auth/me</button>
+            <div id="authResult"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentToken = null;
+        const API_BASE_URL = 'http://localhost:8080';
+
+        function updateResult(elementId, content, isSuccess = true) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = content;
+            element.className = isSuccess ? 'success' : 'error';
+        }
+
+        function checkEnvironment() {
+            document.getElementById('apiUrl').textContent = API_BASE_URL;
+            updateResult('envResult', `<p>Using API Base URL: ${API_BASE_URL}</p>`);
+        }
+
+        async function testConnection() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+                    method: 'POST',
+                    mode: 'cors',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: 'nonexistent@test.com', password: 'wrong' })
+                });
+                
+                if (response.status === 401) {
+                    updateResult('connectionResult', '<p>✅ Backend connection successful (401 expected for invalid credentials)</p>');
+                } else {
+                    updateResult('connectionResult', `<p>⚠️ Unexpected response: ${response.status}</p>`, false);
+                }
+            } catch (error) {
+                updateResult('connectionResult', `<p>❌ Connection failed: ${error.message}</p>`, false);
+            }
+        }
+
+        async function testRegister() {
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+            const firstName = document.getElementById('regFirstName').value;
+            const lastName = document.getElementById('regLastName').value;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+                    method: 'POST',
+                    mode: 'cors',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password, firstName, lastName })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentToken = data.accessToken;
+                    updateResult('registerResult', `<p>✅ Registration successful!</p><pre>${JSON.stringify(data, null, 2)}</pre>`);
+                } else {
+                    updateResult('registerResult', `<p>❌ Registration failed: ${data.message || 'Unknown error'}</p>`, false);
+                }
+            } catch (error) {
+                updateResult('registerResult', `<p>❌ Registration error: ${error.message}</p>`, false);
+            }
+        }
+
+        async function testLogin() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+                    method: 'POST',
+                    mode: 'cors',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentToken = data.accessToken;
+                    updateResult('authResult', `<p>✅ Login successful!</p><pre>${JSON.stringify(data, null, 2)}</pre>`);
+                } else {
+                    updateResult('authResult', `<p>❌ Login failed: ${data.message || 'Unknown error'}</p>`, false);
+                }
+            } catch (error) {
+                updateResult('authResult', `<p>❌ Login error: ${error.message}</p>`, false);
+            }
+        }
+
+        async function testMe() {
+            if (!currentToken) {
+                updateResult('authResult', '<p>❌ No token available. Please login first.</p>', false);
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    credentials: 'include',
+                    headers: {
+                        'Authorization': `Bearer ${currentToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    updateResult('authResult', `<p>✅ /api/auth/me successful!</p><pre>${JSON.stringify(data, null, 2)}</pre>`);
+                } else {
+                    updateResult('authResult', `<p>❌ /api/auth/me failed: ${data.message || 'Unknown error'}</p>`, false);
+                }
+            } catch (error) {
+                updateResult('authResult', `<p>❌ /api/auth/me error: ${error.message}</p>`, false);
+            }
+        }
+
+        // Initialize
+        checkEnvironment();
+    </script>
+</body>
+</html>

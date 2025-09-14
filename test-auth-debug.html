@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Auth Debug Test</title>
+</head>
+<body>
+    <h1>Authentication Debug</h1>
+    <div id="results"></div>
+    
+    <script>
+        function checkAuth() {
+            const results = document.getElementById('results');
+            
+            // Check localStorage for tokens
+            const accessToken = localStorage.getItem('accessToken');
+            const refreshToken = localStorage.getItem('refreshToken');
+            const mockUser = localStorage.getItem('mockUser');
+            
+            let html = '<h2>LocalStorage Contents:</h2>';
+            html += `<p><strong>Access Token:</strong> ${accessToken ? 'Present (' + accessToken.substring(0, 20) + '...)' : 'Missing'}</p>`;
+            html += `<p><strong>Refresh Token:</strong> ${refreshToken ? 'Present' : 'Missing'}</p>`;
+            html += `<p><strong>Mock User:</strong> ${mockUser ? 'Present' : 'Missing'}</p>`;
+            
+            // Test API call to check authentication
+            html += '<h2>API Test:</h2>';
+            
+            if (accessToken) {
+                fetch('http://localhost:8080/api/credits/balance', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    },
+                    mode: 'cors',
+                    credentials: 'include'
+                })
+                .then(response => {
+                    html += `<p><strong>API Response Status:</strong> ${response.status}</p>`;
+                    return response.json();
+                })
+                .then(data => {
+                    html += `<p><strong>API Response Data:</strong> ${JSON.stringify(data)}</p>`;
+                    results.innerHTML = html;
+                })
+                .catch(error => {
+                    html += `<p><strong>API Error:</strong> ${error.message}</p>`;
+                    results.innerHTML = html;
+                });
+            } else {
+                html += '<p><strong>Cannot test API:</strong> No access token found</p>';
+                results.innerHTML = html;
+            }
+        }
+        
+        // Run check when page loads
+        window.onload = checkAuth;
+    </script>
+</body>
+</html>
